@@ -23,6 +23,12 @@ v0.99.7 fixes executable-alias cleanup when permission setup and kernel rollback
 both fail: the address reservation and backing remain owned until cleanup succeeds.
 This is not a demonstrated fix for constructor 3's missing completion or gameplay.
 
+The constructor watchdog now samples on the first observation of a new
+constructor and when the polling counter crosses a sampling deadline. This
+prevents missed samples when a constructor changes during a slower poll.
+A sample is best effort, not a fault report: keep the matching numbered
+link report, watchdog log, and exception report if one is available.
+
 The renderer requests GPU acceleration and VSync, then falls back to an
 accelerated renderer without VSync or a software renderer if necessary. Static
 backgrounds and text are cached instead of rasterised every frame. The

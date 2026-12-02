@@ -925,12 +925,13 @@ static void constructor_watchdog_thread(void *argument)
         }
         const bool changed = index != last_index;
         if (changed) last_index = index;
+        const unsigned previous_ms = elapsed_ms;
         elapsed_ms = morrow_watchdog_advance_elapsed(elapsed_ms,
                                                      delay_ms, changed);
         // Sample *before* any SD I/O. The prior implementation flushed up
         // to 32 fsync'ed markers and skipped the first observation of a new
         // constructor, missing fast faults before the 20 ms sample.
-        if (morrow_watchdog_sample_due(elapsed_ms))
+        if (morrow_watchdog_sample_crossed(previous_ms, elapsed_ms, changed))
             constructor_watchdog_record(ctx, index, elapsed_ms);
         engine_early_trace_flush(ENGINE_REPORT_DIR);
     }

@@ -13,9 +13,7 @@ static inline unsigned morrow_watchdog_delay_ms(unsigned elapsed_ms)
     return 1000;
 }
 
-// Treat the first observation of a new active constructor as a sample tick.
-// In particular, do not discard a 20 ms observation just because the
-// constructor changed since the previous poll. Saturate on counter overflow.
+// Reset the counter on a constructor change; saturate on overflow.
 static inline unsigned morrow_watchdog_advance_elapsed(
     unsigned elapsed_ms, unsigned delay_ms, bool new_constructor)
 {
@@ -24,12 +22,21 @@ static inline unsigned morrow_watchdog_advance_elapsed(
                                            : elapsed_ms + delay_ms;
 }
 
-static inline bool morrow_watchdog_sample_due(unsigned elapsed_ms)
+// A new constructor can be observed during the 50 ms or 1000 ms polling
+// phase. Its counter need not land exactly on any deadline thereafter.
+// Sample immediately on a change, then when crossing a deadline; do not
+// replay every missed sample after a slow filesystem call.
+static inline bool morrow_watchdog_sample_crossed(unsigned previous_ms,
+                                                 unsigned elapsed_ms,
+                                                 bool new_constructor)
 {
-    return elapsed_ms == 20 || elapsed_ms == 100 ||
-           elapsed_ms == 300 || elapsed_ms == 1000 ||
-           elapsed_ms == 3000 || elapsed_ms == 10000 ||
-           (elapsed_ms >= 30000 && elapsed_ms % 30000 == 0);
+    if (new_constructor) return true;
+    if (elapsed_ms <= previous_ms) return false;
+    const unsigned deadlines[] = {20, 100, 300, 1000, 3000, 10000, 30000};
+    for (unsigned i = 0; i < sizeof(deadlines) / sizeof(deadlines[0]); ++i)
+        if (previous_ms < deadlines[i] && elapsed_ms >= deadlines[i])
+            return true;
+    return elapsed_ms / 30000 > previous_ms / 30000;
 }
 
 #endif
